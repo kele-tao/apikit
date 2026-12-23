@@ -8,11 +8,17 @@
 [![ci](https://github.com/kele-tao/apikit/actions/workflows/ci.yml/badge.svg)](https://github.com/kele-tao/apikit/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-99%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-131%20passing-brightgreen)
 ![deps](https://img.shields.io/badge/runtime%20dependencies-0-blueviolet)
 ```
 
 ![apikit diff catching ten breaking changes between two OpenAPI specs](docs/screenshot.png)
+
+`apikit mock` also serves a browser console at `http://127.0.0.1:8787/__apikit`:
+pick an operation, edit the generated body, press **Send request** and read the response
+the mock server actually returned (see Usage 3).
+
+![apikit mock console sending POST /pets and showing 201 Created](docs/console.png)
 
 `apikit` is a dependency-free Python CLI with three jobs that share one contract:
 **diff** two OpenAPI 3 specs and say exactly what breaks, **mock** the contract
@@ -40,11 +46,13 @@ severity, a JSON pointer and a one-line fix; the aggregate gets a semver verdict
 * **`diff`** - 41 documented rules over paths, operations, parameters, request
   bodies, responses, media types, security schemes, enums, constraints, formats,
   composition, discriminators and deprecations, each with a JSON pointer, a one-line
-  fix and a suggested semver bump.
+  fix and a suggested semver bump. `--format html` renders a self-contained report
+  with severity filters, search, copyable pointers and a light/dark theme;
+  `--output FILE` writes any format to disk for CI artifacts.
 * **`mock`** - a real HTTP server on the standard library: seeded schema-driven
   data, path/query coercion, body validation with RFC 7807 `problem+json` errors,
   404/405 with `Allow`, `--latency`, `--error-rate`, `--cors`, `--stateful`,
-  colour access log.
+  colour access log, and an interactive browser console at `/__apikit`.
 * **`sign` / `verify`** - HMAC-SHA256 over a canonical request string, timing-safe
   comparison, replay window and nonce cache, with seven committed test vectors.
 * **`examples`** - paste-ready `curl`, HTTPie and Python snippets per operation.
@@ -62,7 +70,7 @@ git clone https://github.com/kele-tao/apikit.git
 cd apikit
 python -m pip install -e .
 apikit --version
-# apikit 1.0.0
+# apikit 1.1.0
 ```
 
 YAML specs need the optional extra; without it apikit tells you exactly what to run:
@@ -96,7 +104,7 @@ $ apikit diff examples/petstore.v1.json examples/petstore.v2.json
 apikit diff  (1.4.0 -> 1.5.0)
   operations: 6 -> 5    findings: 16
 
-BREAKING (10)
+BREAKING (10) -----------------------------------------------------------
   BREAKING AP022  parameter 'limit' (in: query) became required
              at paths/~1pets/get/parameters/0/required
              fix: give it a default, or bump the major version
@@ -128,15 +136,15 @@ BREAKING (10)
              at components/securitySchemes/OAuth2
              fix: keep the scheme registered until every operation stops referencing it
 
-WARNING (2)
+WARNING (2) -------------------------------------------------------------
   WARNING  AP029  format changed from 'int64' to 'uuid'
              at paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/format (+2 more locations)
              fix: code generators map formats to different types; verify the clients
   WARNING  AP028  default changed from 1 to 2
-             at paths/~1store~1orders/post/requestBody/content/application~1json/sc...ma/properties/quantity/default (+1 more locations)
+             at paths/~1store~1orders/post/requestBody/content/application~...ma/properties/quantity/default (+1 more locations)
              fix: clients relying on the default will silently change behaviour
 
-INFO (4)
+INFO (4) ----------------------------------------------------------------
   INFO     AP041  new optional parameter 'sort' (in: query)
              at paths/~1pets/get/parameters/2
              fix: additive change: document it in the changelog
@@ -178,12 +186,35 @@ $ apikit diff examples/petstore.v1.json examples/petstore.v2.json --format md
 | breaking | AP003 | `paths/~1pets~1{petId}/delete` | DELETE /pets/{petId} was removed | keep the operation, or remove it only in a major release |
 ```
 
+### The same diff as a self-contained HTML report
+
+`--format html` renders one file with inline CSS and JavaScript and zero network
+requests: severity filter chips, a free-text filter, copyable JSON pointers,
+collapsible merged locations, a per-rule table and a light/dark toggle. `--output`
+writes any format to disk instead of stdout, which is how this file is produced:
+
+```console
+$ apikit diff examples/petstore.v1.json examples/petstore.v2.json --format html --output docs/diff-report.html
+wrote docs/diff-report.html (36787 bytes)
+```
+
+The render is committed at [docs/diff-report.html](docs/diff-report.html); open it in a
+browser, or look at the static capture:
+
+![apikit HTML compatibility report with severity filters and finding cards](docs/report.png)
+
 ### 2. Run a deterministic mock of the contract
 
 ```console
 $ apikit mock examples/petstore.v1.json --port 8787 --seed 42
-apikit mock serving examples/petstore.v1.json
-  http://127.0.0.1:8787  (Ctrl+C to stop)
++-----------------------------------------+
+| apikit mock   Petstore 1.4.0            |
+| spec     examples/petstore.v1.json      |
+| mock     http://127.0.0.1:8787          |
+| console  http://127.0.0.1:8787/__apikit |
+| 4 paths  6 operations  seed 42          |
+| Ctrl+C to stop                          |
++-----------------------------------------+
 ```
 
 In another terminal, against the same seed:
@@ -228,7 +259,29 @@ The access log on stderr, with status codes coloured:
 same seed and operation always produce the same body regardless of request order -
 that property is what lets you assert on a committed fixture.
 
-### 3. Sign and verify a request
+### 3. Drive the mock from a browser console
+
+`apikit mock` serves an interactive console at `/__apikit` (a reserved path that never
+reaches the spec router; `GET /__apikit/manifest.json` is the JSON it renders from). The
+page is one HTML document with inline CSS and JavaScript, and it calls the same server
+your clients call - so "Send request" exercises real routing, coercion, body validation
+and `--error-rate`, not a simulation of them.
+
+Open `http://127.0.0.1:8787/__apikit` and:
+
+* filter the operation list by verb, path or summary; operations are grouped by tag;
+* edit path, query and header parameters (prefilled from schema examples) and the JSON
+  body (generated by the same seeded generator `apikit examples` uses);
+* press **Send request** (or `Ctrl+Enter`) to get the status pill, latency, byte size,
+  content type, response headers and syntax-highlighted JSON;
+* press **Copy as curl** for the exact request you just sent.
+
+The header shows the spec title and version plus the server flags (seed, `--stateful`,
+`--cors`, `--latency`, `--error-rate`), so a screenshot explains how it was produced.
+The first screenshot on this page is that page after sending the generated
+`POST /pets` body.
+
+### 4. Sign and verify a request
 
 ```console
 $ apikit sign --secret demo-secret --method POST \
@@ -254,7 +307,7 @@ $ echo $?
 Canonical layout, verification order and the seven test vectors:
 [docs/SIGNING.md](docs/SIGNING.md).
 
-### 4. Generate snippets for a ticket
+### 5. Generate snippets for a ticket
 
 ```console
 $ apikit examples examples/petstore.v1.json --base-url http://127.0.0.1:8787
@@ -284,6 +337,10 @@ for finding in result.breaking:
 
 if result.breaking:
     raise SystemExit(f"{len(result.breaking)} breaking changes, bump {result.suggested_bump}")
+
+# the same report the CLI writes with --format html
+from apikit import render_diff_html
+open("report.html", "w", encoding="utf-8").write(render_diff_html(result, "old.json", "new.json"))
 ```
 
 ## In GitHub Actions
@@ -324,6 +381,7 @@ flowchart LR
     F --> G[text renderer]
     F --> H[markdown renderer]
     F --> I[json renderer]
+    F --> K[html report]
     F --> J[semver verdict]
 ```
 
@@ -341,7 +399,10 @@ exist without documentation.
 The mock compiles each path template into an anchored regex, coerces path and query
 strings to the declared types, validates the body against the schema subset in
 `validate.py`, and generates the response with an RNG seeded per schema node rather
-than per request. The signing scheme is six newline-separated fields signed with
+than per request. The console (`console.py`) is an HTML page plus a manifest built
+from the same `Spec` and the same `request_body_example` helper the CLI uses, so the
+console, `apikit examples` and the server agree on example bodies. The signing scheme
+is six newline-separated fields signed with
 HMAC-SHA256. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Design decisions
@@ -366,19 +427,19 @@ tradeoff: run a second job with a different `--seed` if you need value diversity
 
 ## Performance
 
-Measured by `python benchmarks/run.py` on Windows 11, Python 3.12.10, on this
+Measured by `python benchmarks/run.py` on Windows 11, Python 3.12.13, on this
 repository's machine. Re-run it before quoting these numbers; full output in
 [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 
 | Workload | Size | Median | Notes |
 | --- | ---: | ---: | --- |
-| `diff`, petstore pair | 6 operations | 0.8 ms | 16 findings |
-| `diff`, synthetic pair | 300 operations, 40 schemas | 59.1 ms | 251 raw hits merged to 3 |
-| `mock`, loopback | 1 client, validation on | 374 req/s | p50 2.2 ms, p95 3.4 ms |
-| `sign` | HMAC-SHA256 | 54,749 ops/s | includes canonical string |
-| `verify` | full check incl. window | 54,271 ops/s | 18.4 us per signature |
+| `diff`, petstore pair | 6 operations | 1.6 ms | 16 findings |
+| `diff`, synthetic pair | 300 operations, 40 schemas | 92.9 ms | 251 raw hits merged to 3 |
+| `mock`, loopback | 1 client, validation on | 372 req/s | p50 1.9 ms, p95 12.0 ms |
+| `sign` | HMAC-SHA256 | 49,182 ops/s | includes canonical string |
+| `verify` | full check incl. window | 48,095 ops/s | 20.8 us per signature |
 
-A 300-operation spec diffs in 59 ms, so this is usable as a pre-commit hook, not just
+A 300-operation spec diffs in 93 ms, so this is usable as a pre-commit hook, not just
 as a CI step.
 
 ## Comparison
@@ -388,6 +449,7 @@ as a CI step.
 | Breaking-change detection | yes, 41 rules | yes, far more rules | yes | no |
 | Runtime | Python, 0 deps | Go binary | Java | Node |
 | Deterministic mock from the spec | yes, same binary | no | no | yes, richer |
+| Browser console for the mock | yes, at `/__apikit` | no | no | no |
 | Request signing | yes | no | no | no |
 | Semver verdict | yes | partially | no | no |
 | OpenAPI 3.1 | loads; ref siblings not modelled | yes | partial | partial |
@@ -399,7 +461,7 @@ image, with the mock and the signing scheme speaking the same contract.
 
 ## Roadmap
 
-[docs/ROADMAP.md](docs/ROADMAP.md) lists what v1.0 deliberately does not do. Next:
+[docs/ROADMAP.md](docs/ROADMAP.md) lists what v1.1 deliberately does not do. Next:
 
 1. `validate --requests log.jsonl` - replay a captured request log against the spec.
 2. `X-Apikit-Status` - force a mocked status so clients can test error paths.

@@ -197,3 +197,31 @@ def _formatted(fmt: str, rng: random.Random) -> str:
     if fmt == "password":
         return "".join(rng.choice(string.ascii_letters + string.digits) for _ in range(12))
     return f"{rng.choice(WORDS)}-{rng.randint(100, 999)}"
+
+
+def request_body_example(operation: dict[str, Any], seed: int = 0) -> Any:
+    """Return a deterministic JSON request body example for *operation*, if it has one.
+
+    An explicit ``example`` on the media type wins; otherwise the body schema is
+    sampled with :func:`generate_example`. Shared by ``apikit examples`` and the
+    browser console, so both show the same bytes for the same operation.
+    """
+    body = operation.get("requestBody")
+    if not isinstance(body, dict):
+        return None
+    content = body.get("content")
+    if not isinstance(content, dict) or "application/json" not in content:
+        return None
+    media = content["application/json"]
+    if not isinstance(media, dict):
+        return None
+    example = media.get("example")
+    if example is not None:
+        return example
+    schema = media.get("schema")
+    if not isinstance(schema, dict):
+        return None
+    try:
+        return generate_example(schema, seed=seed, name=str(operation.get("operationId") or "body"))
+    except GenerationError:
+        return None

@@ -48,12 +48,64 @@ def test_load_document_reports_directory(tmp_path):
         load_document(tmp_path)
 
 
-def test_load_yaml_without_extra(tmp_path, monkeypatch):
+def test_load_yaml_delegates_to_the_optional_parser(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    seen: list[str] = []
+
+    class FakeYaml(types.ModuleType):
+        class YAMLError(Exception):
+            pass
+
+        def safe_load(self, text: str):
+            seen.append(text)
+            return {"openapi": "3.0.0", "info": {"title": "T", "version": "1.0.0"}, "paths": {}}
+
+    monkeypatch.setitem(sys.modules, "yaml", FakeYaml("yaml"))
     path = tmp_path / "spec.yaml"
-    path.write_text("openapi: 3.0.0\ninfo:\n  title: T\n  version: 1.0.0\npaths: {}\n",
-                    encoding="utf-8")
+    path.write_text("openapi: 3.0.0\n", encoding="utf-8")
     document = load_document(path)
     assert document["openapi"] == "3.0.0"
+    assert seen == ["openapi: 3.0.0\n"]
+
+
+def test_invalid_yaml_is_reported_as_a_spec_error(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    class BrokenYaml(types.ModuleType):
+        class YAMLError(Exception):
+            pass
+
+        def safe_load(self, text: str):
+            raise BrokenYaml.YAMLError("bad indentation at line 2")
+
+    monkeypatch.setitem(sys.modules, "yaml", BrokenYaml("yaml"))
+    path = tmp_path / "spec.yaml"
+    path.write_text("openapi: [3.0.0\n", encoding="utf-8")
+    with pytest.raises(SpecError) as excinfo:
+        load_document(path)
+    assert "not valid YAML" in str(excinfo.value)
+
+
+def test_yaml_document_must_be_a_mapping(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    class ListYaml(types.ModuleType):
+        class YAMLError(Exception):
+            pass
+
+        def safe_load(self, text: str):
+            return ["openapi", "3.0.0"]
+
+    monkeypatch.setitem(sys.modules, "yaml", ListYaml("yaml"))
+    path = tmp_path / "spec.yaml"
+    path.write_text("- openapi\n", encoding="utf-8")
+    with pytest.raises(SpecError) as excinfo:
+        load_document(path)
+    assert "mapping" in str(excinfo.value)
 
 
 def test_yaml_error_when_pyyaml_missing(tmp_path, monkeypatch):

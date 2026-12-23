@@ -13,67 +13,19 @@ import json
 import os
 import pathlib
 import sys
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
 
 from . import __version__
 from .diff import RULES, DiffResult, diff_documents, load_findings
-from .generate import GenerationError, generate_example
+from .generate import request_body_example
 from .loader import Spec, SpecError
 from .mock import MockOptions, serve
 from .pointer import ApikitError
+from .report import render_diff_html
 from .signer import ReplayCache, SigningError, request_target, sign_request, verify_request
+from .style import Style, color_enabled
 
 PROG = "apikit"
-
-
-class Style:
-    """ANSI styling that degrades to plain text when colour is off."""
-
-    def __init__(self, enabled: bool) -> None:
-        self.enabled = enabled
-
-    def _wrap(self, text: str, code: str) -> str:
-        return "\x1b[" + code + "m" + text + "\x1b[0m" if self.enabled else text
-
-    def bold(self, text: str) -> str:
-        return self._wrap(text, "1")
-
-    def dim(self, text: str) -> str:
-        return self._wrap(text, "2")
-
-    def red(self, text: str) -> str:
-        return self._wrap(text, "31")
-
-    def green(self, text: str) -> str:
-        return self._wrap(text, "32")
-
-    def yellow(self, text: str) -> str:
-        return self._wrap(text, "33")
-
-    def blue(self, text: str) -> str:
-        return self._wrap(text, "34")
-
-    def cyan(self, text: str) -> str:
-        return self._wrap(text, "36")
-
-    def severity(self, severity: str) -> str:
-        if severity == "breaking":
-            return self.red(self.bold("BREAKING"))
-        if severity == "warning":
-            return self.yellow("WARNING ")
-        return self.blue("INFO    ")
-
-
-def _color_enabled(stream: Any, no_color: bool) -> bool:
-    """Colour when the stream is a TTY, and obey NO_COLOR / FORCE_COLOR."""
-    if no_color:
-        return False
-    if os.environ.get("FORCE_COLOR"):
-        return True
-    if os.environ.get("NO_COLOR"):
-        return False
-    return bool(getattr(stream, "isatty", lambda: False)())
 
 
 def _write(text: str = "") -> None:
@@ -84,14 +36,14 @@ def render_diff_text(result: DiffResult, style: Style) -> str:
     """Render the human terminal report for a diff."""
     lines: list[str] = []
     old_new = (result.old_api_version or "?") + " -> " + (result.new_api_version or "?")
-    lines.append(style.bold("apikit diff  (" + old_new + ")"))
+    lines.append(style.bold("apikit diff") + "  " + style.dim("(" + old_new + ")"))
     lines.append(
         "  operations: "
-        + str(result.old_operations)
+        + style.bold(str(result.old_operations))
         + " -> "
-        + str(result.new_operations)
+        + style.bold(str(result.new_operations))
         + "    findings: "
-        + str(len(result.findings))
+        + style.bold(str(len(result.findings)))
     )
     lines.append("")
     if not result.findings:
@@ -101,17 +53,24 @@ def render_diff_text(result: DiffResult, style: Style) -> str:
         group = [item for item in result.findings if item.severity == severity]
         if not group:
             continue
-        lines.append(style.bold(severity.upper() + " (" + str(len(group)) + ")"))
+        heading = severity.upper() + " (" + str(len(group)) + ")"
+        lines.append(
+            _group_paint(style, severity)(style.bold(heading))
+            + " "
+            + style.dim("-" * max(3, 72 - len(heading)))
+        )
         for item in group:
             marker = style.severity(severity)
-            lines.append("  " + marker + " " + style.cyan(item.code) + "  " + item.message)
+            lines.append(
+                "  " + marker + " " + style.cyan(item.code) + "  " + style.bold(item.message)
+            )
             suffix = (
                 " (+" + str(item.occurrences - 1) + " more locations)"
                 if item.occurrences > 1
                 else ""
             )
             lines.append("             at " + style.dim(_elide(item.location)) + style.dim(suffix))
-            lines.append("             fix: " + item.fix)
+            lines.append("             " + style.dim("fix:") + " " + item.fix)
         lines.append("")
     counts = (
         str(len(result.breaking))
@@ -133,6 +92,15 @@ def render_diff_text(result: DiffResult, style: Style) -> str:
         + ")"
     )
     return "\n".join(lines)
+
+
+def _group_paint(style: Style, severity: str) -> Callable[[str], str]:
+    """Return the colour helper for a severity group heading."""
+    if severity == "breaking":
+        return style.red
+    if severity == "warning":
+        return style.yellow
+    return style.blue
 
 
 def render_diff_markdown(result: DiffResult) -> str:
@@ -197,7 +165,7 @@ def _elide(text: str, limit: int = 92) -> str:
 
 
 def cmd_diff(args: argparse.Namespace) -> int:
-    style = Style(_color_enabled(sys.stdout, args.no_color))
+    style = Style(color_enabled(sys.stdout, args.no_color))
     try:
         result = diff_documents(Spec.from_file(args.old), Spec.from_file(args.new))
     except SpecError as exc:
@@ -206,12 +174,30 @@ def cmd_diff(args: argparse.Namespace) -> int:
     if args.format == "json":
         payload = result.to_dict()
         payload["fail_on"] = args.fail_on
-        sys.stdout.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+        rendered = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
     elif args.format == "md":
-        sys.stdout.write(render_diff_markdown(result))
+        rendered = render_diff_markdown(result)
+    elif args.format == "html":
+        rendered = render_diff_html(result, old_name=str(args.old), new_name=str(args.new))
     else:
-        _write(render_diff_text(result, style))
+        rendered = render_diff_text(result, style) + "\n"
+    _emit(rendered, args.output)
     return _exit_for(result, args.fail_on)
+
+
+def _emit(rendered: str, output: str | None) -> None:
+    """Write a rendered report to stdout, or to *output* and confirm on stdout."""
+    if not output:
+        sys.stdout.write(rendered)
+        return
+    path = pathlib.Path(output)
+    try:
+        if not path.parent.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(rendered, encoding="utf-8")
+    except OSError as exc:
+        raise ApikitError("cannot write " + str(output) + ": " + str(exc)) from exc
+    _write("wrote " + output + " (" + str(len(rendered.encode("utf-8"))) + " bytes)")
 
 
 def _exit_for(result: DiffResult, fail_on: str) -> int:
@@ -232,7 +218,7 @@ def cmd_mock(args: argparse.Namespace) -> int:
         error_rate=args.error_rate,
         cors=args.cors,
         stateful=args.stateful,
-        color=_color_enabled(sys.stderr, args.no_color),
+        color=color_enabled(sys.stderr, args.no_color),
     )
     return serve(args.spec, args.host, args.port, options)
 
@@ -287,8 +273,9 @@ def cmd_sign(args: argparse.Namespace) -> int:
     if args.format == "json":
         sys.stdout.write(json.dumps(headers, indent=2) + "\n")
     else:
+        style = Style(color_enabled(sys.stdout, args.no_color))
         for key, value in headers.items():
-            _write(key + ": " + value)
+            _write(style.cyan(key) + ": " + value)
     return 0
 
 
@@ -319,9 +306,10 @@ def cmd_verify(args: argparse.Namespace) -> int:
         payload = {"ok": result.ok, "code": result.code, "reason": result.reason}
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
     elif result.ok:
-        _write("signature valid")
+        _write(Style(color_enabled(sys.stdout, args.no_color)).green("signature valid"))
     else:
-        _write("signature invalid [" + result.code + "]: " + result.reason)
+        style = Style(color_enabled(sys.stdout, args.no_color))
+        _write(style.red("signature invalid [" + result.code + "]: " + result.reason))
     return 0 if result.ok else 1
 
 
@@ -343,7 +331,7 @@ def build_examples(spec_path: str, base_url: str) -> list[dict[str, str]]:
                     value = 1 if schema.get("type") in ("integer", "number") else "example"
                 sample_path = sample_path.replace("{" + name + "}", str(value))
         url = base_url.rstrip("/") + sample_path
-        body = _request_body_example(operation)
+        body = request_body_example(operation)
         body_json = json.dumps(body, ensure_ascii=False, separators=(",", ":")) if body else ""
         if body_json:
             curl = (
@@ -399,29 +387,6 @@ def build_examples(spec_path: str, base_url: str) -> list[dict[str, str]]:
     return snippets
 
 
-def _request_body_example(operation: dict[str, Any]) -> Any:
-    """Generate a deterministic example body for an operation, if it has one."""
-    body = operation.get("requestBody")
-    if not isinstance(body, dict):
-        return None
-    content = body.get("content")
-    if not isinstance(content, dict) or "application/json" not in content:
-        return None
-    media = content["application/json"]
-    if not isinstance(media, dict):
-        return None
-    example = media.get("example")
-    if example is not None:
-        return example
-    schema = media.get("schema")
-    if not isinstance(schema, dict):
-        return None
-    try:
-        return generate_example(schema, seed=0, name=str(operation.get("operationId") or "body"))
-    except GenerationError:
-        return None
-
-
 def cmd_examples(args: argparse.Namespace) -> int:
     try:
         snippets = build_examples(args.spec, args.base_url)
@@ -434,19 +399,20 @@ def cmd_examples(args: argparse.Namespace) -> int:
     if not snippets:
         _write("no operations found in the spec")
         return 0
+    style = Style(color_enabled(sys.stdout, args.no_color))
     for index, snippet in enumerate(snippets):
         if index:
             _write()
         title = snippet["method"] + " " + snippet["path"]
         if snippet["summary"]:
             title += "  (" + snippet["summary"] + ")"
-        _write(title)
-        _write("-" * len(title))
-        _write("curl:")
+        _write(style.bold(title))
+        _write(style.dim("-" * len(title)))
+        _write(style.cyan("curl:"))
         _write("  " + snippet["curl"])
-        _write("httpie:")
+        _write(style.cyan("httpie:"))
         _write("  " + snippet["httpie"])
-        _write("python:")
+        _write(style.cyan("python:"))
         for line in snippet["python"].splitlines():
             _write("  " + line)
     return 0
@@ -460,10 +426,16 @@ def cmd_rules(args: argparse.Namespace) -> int:
         ]
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
         return 0
-    style = Style(_color_enabled(sys.stdout, args.no_color))
+    style = Style(color_enabled(sys.stdout, args.no_color))
     _write(style.bold(str(len(RULES)) + " documented rules"))
-    for code, (severity, text) in sorted(RULES.items()):
-        _write("  " + style.cyan(code) + "  " + style.severity(severity) + "  " + text)
+    for severity in ("breaking", "warning", "info"):
+        group = [(code, text) for code, (kind, text) in sorted(RULES.items()) if kind == severity]
+        if not group:
+            continue
+        _write()
+        _write(style.severity(severity) + "  " + style.dim("(" + str(len(group)) + " rules)"))
+        for code, text in group:
+            _write("  " + style.cyan(code) + "  " + text)
     return 0
 
 
@@ -495,7 +467,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="lowest severity that makes the command exit 1 (default: breaking)",
     )
     diff_parser.add_argument(
-        "--format", choices=("text", "md", "json"), default="text", help="output format"
+        "--format",
+        choices=("text", "md", "json", "html"),
+        default="text",
+        help="output format (html is a self-contained filterable report)",
+    )
+    diff_parser.add_argument(
+        "--output",
+        metavar="FILE",
+        help="write the report to FILE instead of stdout (any --format)",
     )
     diff_parser.set_defaults(handler=cmd_diff)
 

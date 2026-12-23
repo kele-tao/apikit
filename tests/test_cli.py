@@ -189,3 +189,57 @@ def test_unicode_in_spec_is_preserved(capsys, tmp_path, clone):
     code, out, _ = run(capsys, "diff", str(old_path), str(new_path), "--no-color")
     assert code == 1
     assert "path /items was removed" in out
+
+def test_diff_groups_findings_under_ruled_headings(capsys):
+    code, out, _ = run(capsys, "diff", str(V1), str(V2), "--no-color")
+    assert code == 1
+    lines = out.splitlines()
+    assert any(line.startswith("BREAKING (10) ---") for line in lines)
+    assert any(line.startswith("WARNING (2) ---") for line in lines)
+    assert any(line.startswith("INFO (4) ---") for line in lines)
+
+
+def test_rules_are_grouped_by_severity(capsys):
+    code, out, _ = run(capsys, "rules", "--no-color")
+    assert code == 0
+    lines = out.splitlines()
+    assert lines[0].endswith("documented rules")
+    headings = [line.strip() for line in lines if line.startswith(("BREAKING", "WARNING", "INFO"))]
+    assert len(headings) == 3
+    assert headings[0].startswith("BREAKING") and headings[0].endswith("rules)")
+
+
+def test_verify_success_is_green_when_colour_is_forced(capsys, monkeypatch):
+    code, out, _ = run(
+        capsys, "sign", "--secret", "s3cret", "--path", "/x", "--timestamp", "1700000000",
+        "--nonce", "abcdefghijkl", "--format", "json",
+    )
+    headers = json.loads(out)
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    code, out, _ = run(
+        capsys, "verify", "--secret", "s3cret", "--path", "/x", "--timestamp", "1700000000",
+        "--nonce", "abcdefghijkl", "--signature", headers["X-Apikit-Signature"],
+        "--window", "999999999",
+    )
+    assert code == 0
+    assert "\x1b[32msignature valid\x1b[0m" in out
+
+
+def test_verify_failure_is_red_when_colour_is_forced(capsys, monkeypatch):
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    code, out, _ = run(
+        capsys, "verify", "--secret", "s3cret", "--path", "/x", "--timestamp", "1700000000",
+        "--nonce", "abcdefghijkl", "--signature", "v1=" + "0" * 64, "--window", "999999999",
+    )
+    assert code == 1
+    assert "\x1b[31msignature invalid" in out
+
+
+def test_sign_output_colours_header_names_when_forced(capsys, monkeypatch):
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    code, out, _ = run(
+        capsys, "sign", "--secret", "s3cret", "--path", "/x", "--timestamp", "1700000000",
+        "--nonce", "abcdefghijkl",
+    )
+    assert code == 0
+    assert "\x1b[36mX-Apikit-Timestamp\x1b[0m:" in out

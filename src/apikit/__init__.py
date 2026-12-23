@@ -16,10 +16,11 @@ from .generate import GenerationError, generate_example
 from .loader import Spec, SpecError, load_document
 from .mock import MockOptions, create_server
 from .pointer import ApikitError, PointerError
+from .report import render_diff_html
 from .signer import SigningError, VerifyResult, canonical_string, sign_request, verify_request
 from .validate import Issue, validate_value
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "RULES",
@@ -41,6 +42,7 @@ __all__ = [
     "diff_specs",
     "generate_example",
     "load_document",
+    "render_diff_html",
     "sign_request",
     "validate_value",
     "verify_request",

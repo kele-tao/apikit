@@ -19,18 +19,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, TextIO
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from .console import (
+    CONSOLE_PATH,
+    MANIFEST_PATH,
+    build_manifest,
+    is_console_path,
+    render_console_html,
+)
 from .generate import GenerationError, generate_example
 from .loader import Spec
 from .pointer import SpecError
+from .style import Style
 from .validate import Issue, coerce_param, validate_value
-
-_STATUS_COLORS = {
-    "2": "\x1b[32m",
-    "3": "\x1b[36m",
-    "4": "\x1b[33m",
-    "5": "\x1b[31m",
-}
-_RESET = "\x1b[0m"
 
 
 @dataclass
@@ -125,6 +125,7 @@ class MockState:
     def __init__(self, spec: Spec, options: MockOptions) -> None:
         self.spec = spec
         self.options = options
+        self.source = ""
         self.routes = build_routes(spec)
         self.store: dict[str, list[dict[str, Any]]] = {}
         self.records: dict[Any, dict[str, Any]] = {}
@@ -161,15 +162,11 @@ class MockState:
         if self.options.quiet:
             return
         stamp = time.strftime("%H:%M:%S")
-        code = str(status)
-        colour = _STATUS_COLORS.get(code[0], "") if self.options.color else ""
-        end = _RESET if self.options.color else ""
-        if self.options.color:
-            method_text = f"\x1b[1m{method:<6}\x1b[0m"
-        else:
-            method_text = f"{method:<6}"
+        style = Style(self.options.color)
+        method_text = style.method(f"{method:<6}")
+        code = style.status(status)
         self.log_stream.write(
-            f"{stamp} {method_text} {path:<44} {colour}{code}{end} {micros / 1000:.1f}ms\n"
+            f"{stamp} {method_text} {path:<44} {code} {micros / 1000:.1f}ms\n"
         )
         self.log_stream.flush()
 
@@ -237,6 +234,8 @@ def build_handler(state: MockState) -> type[BaseHTTPRequestHandler]:
             state.log(method, self.path, status, elapsed)
 
         def _handle(self, method: str, path: str, query: str, request_id: int) -> int:
+            if is_console_path(path):
+                return self._console(method, path)
             found = state.find(path, method)
             if found is None:
                 allowed = state.allowed_methods(path)
@@ -248,7 +247,10 @@ def build_handler(state: MockState) -> type[BaseHTTPRequestHandler]:
                         extra_headers={"Allow": ", ".join(allowed)},
                     )
                     return 405
-                self._problem(404, "Not Found", f"no route in the spec matches {path}")
+                detail = f"no route in the spec matches {path}"
+                if path == "/":
+                    detail += f"; open {CONSOLE_PATH} for the browser console"
+                self._problem(404, "Not Found", detail)
                 return 404
 
             route, operation, path_params = found
@@ -311,6 +313,36 @@ def build_handler(state: MockState) -> type[BaseHTTPRequestHandler]:
             else:
                 self._send(status, payload, "application/json; charset=utf-8")
             return status
+
+        # -- browser console -------------------------------------------
+        def _console(self, method: str, path: str) -> int:
+            """Serve the interactive console page and its manifest."""
+            if method not in ("GET", "HEAD"):
+                self._problem(
+                    405,
+                    "Method Not Allowed",
+                    f"{method} is not supported by the console; use GET {CONSOLE_PATH}",
+                    extra_headers={"Allow": "GET, HEAD"},
+                )
+                return 405
+            if path == MANIFEST_PATH:
+                payload = build_manifest(state.spec, server_summary(state))
+                body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+                self._send(
+                    200,
+                    body,
+                    "application/json; charset=utf-8",
+                    extra_headers={"Cache-Control": "no-store"},
+                )
+                return 200
+            page = render_console_html(state.source).encode("utf-8")
+            self._send(
+                200,
+                page,
+                "text/html; charset=utf-8",
+                extra_headers={"Cache-Control": "no-store"},
+            )
+            return 200
 
         # -- request parsing -------------------------------------------
         def _read_body(self, operation: dict[str, Any]) -> tuple[Any, bool]:
@@ -481,6 +513,18 @@ def _request_schema(operation: dict[str, Any]) -> Any:
     return None
 
 
+def server_summary(state: MockState) -> dict[str, Any]:
+    """Flags the console shows in its header so a screenshot explains itself."""
+    options = state.options
+    return {
+        "seed": options.seed,
+        "stateful": options.stateful,
+        "cors": options.cors,
+        "latency_ms": options.latency_ms,
+        "error_rate": options.error_rate,
+    }
+
+
 def create_server(
     spec_path: str,
     host: str = "127.0.0.1",
@@ -490,6 +534,7 @@ def create_server(
     """Build (but do not start) a mock server for the spec at *spec_path*."""
     spec = Spec.from_file(spec_path)
     state = MockState(spec, options or MockOptions())
+    state.source = str(spec_path)
     handler = build_handler(state)
     server = ThreadingHTTPServer((host, port), handler)
     server.daemon_threads = True
@@ -508,8 +553,7 @@ def serve(spec_path: str, host: str, port: int, options: MockOptions) -> int:
         print(f"apikit: cannot bind {host}:{port}: {exc}", file=sys.stderr)
         return 2
     bound_host, bound_port = server.server_address[:2]
-    print(f"apikit mock serving {spec_path}")
-    print(f"  http://{bound_host}:{bound_port}  (Ctrl+C to stop)")
+    _print_banner(spec_path, bound_host, bound_port, server.state, Style(options.color))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -517,3 +561,54 @@ def serve(spec_path: str, host: str, port: int, options: MockOptions) -> int:
     finally:
         server.server_close()
     return 0
+
+
+def _print_banner(
+    spec_path: str,
+    host: str,
+    port: int,
+    state: MockState,
+    style: Style,
+) -> None:
+    """Print the startup box: what is served, where, and with which flags."""
+    info = state.spec.document.get("info")
+    if not isinstance(info, dict):
+        info = {}
+    name = str(info.get("title") or "API")
+    version = str(info.get("version") or "").strip()
+    base = f"http://{host}:{port}"
+    console = base + CONSOLE_PATH
+    paths = len(state.routes)
+    operations = sum(len(route.operations) for route in state.routes)
+    flags = [f"seed {state.options.seed}"]
+    if state.options.stateful:
+        flags.append("stateful")
+    if state.options.cors:
+        flags.append("cors")
+    if state.options.latency_ms:
+        flags.append(f"latency {state.options.latency_ms}ms")
+    if state.options.error_rate:
+        flags.append(f"error rate {state.options.error_rate}")
+    rows = [
+        "apikit mock   " + name + (" " + version if version else ""),
+        "spec     " + spec_path,
+        "mock     " + base,
+        "console  " + console,
+        f"{paths} paths  {operations} operations  " + "  ".join(flags),
+        "Ctrl+C to stop",
+    ]
+    width = max(len(row) for row in rows)
+    border = "+" + "-" * (width + 2) + "+"
+    style_cyan = style.cyan
+    print(style_cyan(border))
+    for row in rows:
+        padded = row.ljust(width)
+        if row.startswith("console"):
+            painted = padded.replace(console, style_cyan(console))
+        elif row.startswith("mock "):
+            painted = padded.replace(base, style_cyan(base))
+        else:
+            painted = padded
+        painted = painted.replace("apikit mock", style.bold("apikit mock"))
+        print(style_cyan("|") + " " + painted + " " + style_cyan("|"))
+    print(style_cyan(border))

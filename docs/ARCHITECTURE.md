@@ -1,6 +1,6 @@
 # Architecture
 
-apikit is six small modules plus a CLI. Everything below runs on the Python standard
+apikit is a handful of small modules plus a CLI. Everything below runs on the Python standard
 library alone; `pyyaml` is an optional extra used only to read YAML specs.
 
 ```
@@ -12,8 +12,11 @@ src/apikit/
   pattern.py    a small regex sampler used by "pattern"
   validate.py   the schema subset the mock server enforces
   mock.py       http.server-based router, validation and RFC 7807 errors
+  console.py    the browser console page and the manifest built from the spec
   signer.py     canonical string, HMAC-SHA256 signing, replay cache
-  cli.py        argparse surface, three renderers (text/markdown/json)
+  style.py      ANSI styling shared by the CLI renderers and the mock server
+  report.py     the self-contained HTML compatibility report
+  cli.py        argparse surface, four renderers (text/markdown/json/html)
 ```
 
 ## The diff engine
@@ -40,6 +43,31 @@ operation's response schema with a per-node seeded RNG.
 Response generation is deterministic per seed and operation id, not per request
 order, so two servers started with the same seed return byte-identical bodies. That
 is what makes the mock usable in a test suite.
+
+## The browser console
+
+`/__apikit` is a reserved path handled before the spec router: it never matches a
+spec route and a spec cannot shadow it. Two endpoints exist - the HTML page and
+`/__apikit/manifest.json` - and both are served with `Cache-Control: no-store`.
+
+The manifest is derived from the same `Spec` the server uses: each operation carries
+its merged parameters (with a schema-derived example value), its tags and its
+request body example from `generate.request_body_example` - the helper `apikit
+examples` uses, so the console and the CLI cannot drift apart. The page is one HTML
+document with inline CSS and JavaScript; it issues real `fetch` calls against the
+same origin, so the response pane shows what the mock actually returned, including
+422 validation problems, 404/405 and `--error-rate` 503s. Parameter and response
+values are escaped before they reach `innerHTML`.
+
+## The HTML report
+
+`report.py` renders a `DiffResult` into a single document: inline CSS, inline
+JavaScript, no fonts, scripts or images fetched from anywhere. Filtering (severity
+chips and free-text search) is client side over `data-*` attributes on the finding
+cards, so the file works from disk, from a CI artifact or from a pull request
+comment. Every location of a merged finding stays available inside a `<details>`
+element; the JSON pointer is one click away from the clipboard. Like the Markdown
+renderer it is a pure function of the result object.
 
 ## Design consequences
 

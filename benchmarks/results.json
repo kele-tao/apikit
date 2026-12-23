@@ -1,16 +1,16 @@
 {
   "environment": {
     "platform": "Windows-11-10.0.26300-SP0",
-    "python": "3.12.10",
+    "python": "3.12.13",
     "machine": "AMD64"
   },
   "diff": {
     "small_spec": {
       "operations": 6,
       "runs": 60,
-      "median_ms": 0.805,
-      "best_ms": 0.7,
-      "worst_ms": 2.004
+      "median_ms": 1.594,
+      "best_ms": 0.728,
+      "worst_ms": 2.675
     },
     "large_spec": {
       "operations": 300,
@@ -18,24 +18,24 @@
       "findings": 3,
       "raw_findings": 251,
       "runs": 8,
-      "median_ms": 59.085,
-      "best_ms": 46.687,
-      "worst_ms": 70.656
+      "median_ms": 92.94,
+      "best_ms": 89.259,
+      "worst_ms": 103.897
     }
   },
   "mock": {
     "requests": 1000,
-    "total_s": 2.673,
-    "requests_per_s": 374.1,
-    "p50_ms": 2.182,
-    "p95_ms": 3.403
+    "total_s": 2.686,
+    "requests_per_s": 372.3,
+    "p50_ms": 1.901,
+    "p95_ms": 12.045
   },
   "signing": {
     "count_per_run": 10000,
-    "canonical_per_s": 96936.8,
-    "sign_per_s": 54748.9,
-    "verify_per_s": 54271.1,
-    "verify_us": 18.43
+    "canonical_per_s": 78238.1,
+    "sign_per_s": 49182.3,
+    "verify_per_s": 48094.7,
+    "verify_us": 20.79
   },
-  "total_s": 6.29
+  "total_s": 7.02
 }

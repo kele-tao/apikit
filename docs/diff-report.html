@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apikit compatibility report</title>
+<style>
+
+*{box-sizing:border-box}
+:root{
+  --bg:#080c14;--panel:#0f172a;--panel-2:#131c31;--border:#1e293b;--border-soft:#16203a;
+  --text:#e5e7eb;--muted:#8b9bb4;--faint:#64748b;
+  --red:#ff6b6b;--red-bg:rgba(255,107,107,.12);--amber:#fbbf24;--amber-bg:rgba(251,191,36,.12);
+  --blue:#60a5fa;--blue-bg:rgba(96,165,250,.12);--green:#4ade80;--green-bg:rgba(74,222,128,.12);
+  --accent:#22d3ee;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+html[data-theme="light"]{
+  --bg:#f4f6fb;--panel:#ffffff;--panel-2:#f1f5f9;--border:#dbe3ef;--border-soft:#e8eef7;
+  --text:#0f172a;--muted:#5b6b83;--faint:#7c8aa0;
+  --red:#dc2626;--red-bg:#fee2e2;--amber:#b45309;--amber-bg:#fef3c7;
+  --blue:#1d4ed8;--blue-bg:#dbeafe;--green:#15803d;--green-bg:#dcfce7;--accent:#0e7490;
+}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans)}
+body{background-repeat:no-repeat;background-image:
+  radial-gradient(1100px 340px at 12% -10%,rgba(34,211,238,.10),transparent),
+  radial-gradient(900px 300px at 92% 0,rgba(96,165,250,.10),transparent)}
+.page{max-width:1080px;margin:0 auto;padding:28px 28px 56px}
+.masthead{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;
+  background:linear-gradient(135deg,#22d3ee,#3b82f6);color:#06121f;font:800 12px/1 var(--mono)}
+.name{font:700 17px/1 var(--mono);letter-spacing:.02em}
+.tag{color:var(--muted);font-size:13px;padding-left:10px;border-left:1px solid var(--border)}
+.theme{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:8px;
+  padding:7px 12px;font:500 12.5px/1 var(--sans);cursor:pointer}
+.theme:hover{color:var(--text);border-color:var(--accent)}
+.hero{display:flex;gap:24px;align-items:stretch;justify-content:space-between;padding:24px 26px;
+  border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:14px;
+  background:linear-gradient(180deg,var(--panel),var(--panel-2))}
+.hero-breaking{border-left-color:var(--red)}
+.hero-warning{border-left-color:var(--amber)}
+.hero-info{border-left-color:var(--blue)}
+.hero-ok{border-left-color:var(--green)}
+.hero-kicker{margin:0 0 8px;color:var(--muted);font:600 13px/1 var(--mono);letter-spacing:.03em}
+.hero h1{margin:0 0 8px;font-size:26px;line-height:1.2;letter-spacing:-.01em}
+.hero-sub{margin:0;color:var(--muted);font-size:14.5px}
+.source{margin:14px 0 0;font-size:12.5px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+.source code{background:rgba(127,127,127,.12);padding:2px 7px;border-radius:6px;
+  font-family:var(--mono)}
+.arrow{color:var(--accent);font-weight:700}
+.hero-bump{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;
+  min-width:170px;padding-left:22px;border-left:1px dashed var(--border)}
+.bump-label{color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em}
+.bump-value{font:700 30px/1.25 var(--mono);color:var(--text)}
+.bump-note{color:var(--muted);font-size:12.5px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:16px 0}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.stat-value{font:700 24px/1.2 var(--mono)}
+.stat-label{color:var(--muted);font-size:12px;margin-top:4px;letter-spacing:.02em}
+.stat-breaking .stat-value{color:var(--red)}.stat-warning .stat-value{color:var(--amber)}
+.stat-info .stat-value{color:var(--blue)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  margin:6px 0 18px;flex-wrap:wrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:7px;background:var(--panel);
+  color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:7px 13px;
+  font:600 12.5px/1 var(--sans);cursor:pointer}
+.chip:hover{color:var(--text)}
+.chip.active{color:#06121f;background:var(--accent);border-color:var(--accent)}
+.chip-count{font:700 11.5px/1 var(--mono);opacity:.85}
+.search{display:flex;align-items:center;gap:8px;background:var(--panel);
+  border:1px solid var(--border);border-radius:10px;padding:6px 12px}
+.search-label{color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em}
+.search input{background:transparent;border:0;outline:0;color:var(--text);
+  font:13px/1.4 var(--sans);width:240px}
+.group{margin-bottom:22px}
+.group-title{display:flex;align-items:center;gap:9px;margin:0 0 10px;font:700 13px/1 var(--mono);
+  letter-spacing:.08em;color:var(--muted)}
+.group-count{font:700 11.5px/1 var(--mono);color:var(--text);background:var(--panel-2);
+  border:1px solid var(--border);border-radius:999px;padding:3px 8px}
+.group-note{font:400 12.5px/1 var(--sans);letter-spacing:0;color:var(--faint);margin-left:4px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot-breaking{background:var(--red)}.dot-warning{background:var(--amber)}.dot-info{background:var(--blue)}
+.finding{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--border);
+  border-radius:11px;padding:14px 16px 13px;margin-bottom:9px}
+.finding[data-severity="breaking"]{border-left-color:var(--red)}
+.finding[data-severity="warning"]{border-left-color:var(--amber)}
+.finding[data-severity="info"]{border-left-color:var(--blue)}
+.finding[hidden]{display:none}
+.finding-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.badge{font:700 10.5px/1 var(--mono);letter-spacing:.06em;padding:4px 7px;border-radius:5px;
+  flex:none}
+.badge-breaking{color:var(--red);background:var(--red-bg)}
+.badge-warning{color:var(--amber);background:var(--amber-bg)}
+.badge-info{color:var(--blue);background:var(--blue-bg)}
+.code{font:700 12.5px/1 var(--mono);color:var(--accent);flex:none}
+.finding-title{margin:0;font-size:15px;line-height:1.4;font-weight:600}
+.pointer-row{display:flex;align-items:center;gap:10px;margin:9px 0 7px}
+.pointer{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font:12.5px/1.5 var(--mono);color:var(--muted);background:var(--panel-2);
+  border:1px solid var(--border-soft);border-radius:7px;padding:5px 9px}
+.copy{flex:none;background:transparent;color:var(--muted);border:1px solid var(--border);
+  border-radius:7px;padding:5px 9px;font:500 11.5px/1 var(--sans);cursor:pointer}
+.copy:hover{color:var(--text);border-color:var(--accent)}
+.fix{margin:0;font-size:13.5px;color:var(--text);line-height:1.5}
+.fix-label{display:inline-block;font:700 10.5px/1 var(--mono);letter-spacing:.08em;
+  color:var(--green);background:var(--green-bg);border-radius:5px;padding:3px 6px;
+  margin-right:8px;vertical-align:1px}
+.operation{margin:8px 0 0;font:12px/1 var(--mono);color:var(--faint)}
+.more{margin-top:9px;font-size:13px;color:var(--muted)}
+.more summary{cursor:pointer;color:var(--muted);font-size:12.5px}
+.more ul{margin:8px 0 0;padding-left:18px}
+.more li{margin:3px 0;font:12px/1.5 var(--mono);color:var(--muted)}
+.empty,.no-match{background:var(--panel);border:1px dashed var(--border);border-radius:12px;
+  padding:22px 24px;color:var(--muted);text-align:center;font-size:14px}
+.empty h2{margin:0 0 6px;color:var(--green);font-size:17px}
+.empty p{margin:0}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:18px 20px;margin-top:26px}
+.panel h2{margin:0 0 12px;font-size:15px;letter-spacing:-.01em}
+table.rules{width:100%;border-collapse:collapse;font-size:13px}
+table.rules th{text-align:left;color:var(--faint);font-weight:600;font-size:11.5px;
+  text-transform:uppercase;letter-spacing:.07em;padding:0 10px 8px 0;
+  border-bottom:1px solid var(--border)}
+table.rules td{padding:8px 10px 8px 0;border-bottom:1px solid var(--border-soft);vertical-align:top}
+table.rules tr:last-child td{border-bottom:0}
+table.rules code{font:12.5px/1.4 var(--mono);color:var(--accent)}
+table.rules .num{text-align:right;font-family:var(--mono);color:var(--muted)}
+.foot{margin-top:26px;color:var(--faint);font-size:12px;text-align:center}
+.foot code{font-family:var(--mono)}
+@media (max-width:820px){.stats{grid-template-columns:repeat(2,1fr)}.hero{flex-direction:column}
+  .hero-bump{align-items:flex-start;border-left:0;border-top:1px dashed var(--border);
+  padding:14px 0 0}}
+@media print{body{background:#fff}.theme,.toolbar{display:none}.finding{break-inside:avoid}}
+
+</style>
+</head>
+<body>
+<main class="page">
+<header class="masthead">
+<div class="brand"><span class="mark">api</span><span class="name">apikit</span><span class="tag">compatibility report</span></div>
+<button class="theme" id="theme-toggle" type="button" aria-label="Toggle colour theme">Light theme</button>
+</header>
+<section class="hero hero-breaking">
+<div class="hero-main">
+<p class="hero-kicker">1.4.0 <span class="arrow">&rarr;</span> 1.5.0</p>
+<h1>MAJOR release required</h1>
+<p class="hero-sub">10 breaking change(s) would stop existing clients from working.</p>
+<p class="source"><code>examples/petstore.v1.json</code><span class="arrow">&rarr;</span><code>examples/petstore.v2.json</code></p>
+</div>
+<div class="hero-bump"><span class="bump-label">suggested version</span><span class="bump-value">2.0.0</span><span class="bump-note">major bump</span></div>
+</section>
+<section class="stats"><div class="stat"><div class="stat-value">6</div><div class="stat-label">operations before</div></div><div class="stat"><div class="stat-value">5</div><div class="stat-label">operations after</div></div><div class="stat stat-breaking"><div class="stat-value">10</div><div class="stat-label">breaking</div></div><div class="stat stat-warning"><div class="stat-value">2</div><div class="stat-label">warning</div></div><div class="stat stat-info"><div class="stat-value">4</div><div class="stat-label">info</div></div></section>
+<section class="toolbar">
+<div class="chips"><button class="chip active" type="button" data-filter="all">All <span class="chip-count">16</span></button><button class="chip" type="button" data-filter="breaking">Breaking <span class="chip-count">10</span></button><button class="chip" type="button" data-filter="warning">Warning <span class="chip-count">2</span></button><button class="chip" type="button" data-filter="info">Info <span class="chip-count">4</span></button></div>
+<label class="search"><span class="search-label">Filter</span><input id="search" type="search" placeholder="rule, pointer, message..." autocomplete="off" spellcheck="false"></label>
+</section>
+<div id="findings">
+<section class="group" data-group="breaking"><h2 class="group-title"><span class="dot dot-breaking"></span>BREAKING <span class="group-count">10</span><span class="group-note">Breaking changes stop existing clients from working</span></h2>
+<article class="finding" data-severity="breaking" data-text="ap022 breaking parameter &#x27;limit&#x27; (in: query) became required give it a default, or bump the major version paths/~1pets/get/parameters/0/required"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP022</span><h3 class="finding-title">parameter &#x27;limit&#x27; (in: query) became required</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/parameters/0/required">paths/~1pets/get/parameters/0/required</code><button class="copy" type="button" data-copy="paths/~1pets/get/parameters/0/required">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>give it a default, or bump the major version</p><p class="operation">operation GET /pets</p></article>
+<article class="finding" data-severity="breaking" data-text="ap016 breaking enum values removed: &#x27;bird&#x27; clients still send these values; keep them accepted or bump the major version paths/~1pets/get/parameters/1/schema/enum paths/~1pets/get/parameters/1/schema/enum paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/tag/enum paths/~1pets/post/requestbody/content/application~1json/schema/properties/tag/enum paths/~1pets/post/responses/201/content/application~1json/schema/properties/tag/enum paths/~1pets~1{petid}/get/responses/200/content/application~1json/schema/properties/tag/enum"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP016</span><h3 class="finding-title">enum values removed: &#x27;bird&#x27;</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/parameters/1/schema/enum">paths/~1pets/get/parameters/1/schema/enum</code><button class="copy" type="button" data-copy="paths/~1pets/get/parameters/1/schema/enum">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>clients still send these values; keep them accepted or bump the major version</p><details class="more"><summary>5 affected locations</summary><ul><li><code>paths/~1pets/get/parameters/1/schema/enum</code></li><li><code>paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/tag/enum</code></li><li><code>paths/~1pets/post/requestBody/content/application~1json/schema/properties/tag/enum</code></li><li><code>paths/~1pets/post/responses/201/content/application~1json/schema/properties/tag/enum</code></li><li><code>paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/tag/enum</code></li></ul></details></article>
+<article class="finding" data-severity="breaking" data-text="ap011 breaking property &#x27;status&#x27; was removed from a response keep returning/sending it until the next major version paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/status paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/status paths/~1pets/post/responses/201/content/application~1json/schema/properties/status paths/~1pets~1{petid}/get/responses/200/content/application~1json/schema/properties/status"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP011</span><h3 class="finding-title">property &#x27;status&#x27; was removed from a response</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/status">paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/status</code><button class="copy" type="button" data-copy="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/status">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>keep returning/sending it until the next major version</p><details class="more"><summary>3 affected locations</summary><ul><li><code>paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/status</code></li><li><code>paths/~1pets/post/responses/201/content/application~1json/schema/properties/status</code></li><li><code>paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/status</code></li></ul></details></article>
+<article class="finding" data-severity="breaking" data-text="ap014 breaking type changed from &#x27;integer&#x27; to &#x27;string&#x27; accept both integer and string during a deprecation window paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/type paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/type paths/~1pets/post/responses/201/content/application~1json/schema/properties/id/type paths/~1pets~1{petid}/get/responses/200/content/application~1json/schema/properties/id/type"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP014</span><h3 class="finding-title">type changed from &#x27;integer&#x27; to &#x27;string&#x27;</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/type">paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/type</code><button class="copy" type="button" data-copy="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/type">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>accept both integer and string during a deprecation window</p><details class="more"><summary>3 affected locations</summary><ul><li><code>paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/type</code></li><li><code>paths/~1pets/post/responses/201/content/application~1json/schema/properties/id/type</code></li><li><code>paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/id/type</code></li></ul></details></article>
+<article class="finding" data-severity="breaking" data-text="ap026 breaking maxlength lowered: 60 -&gt; 40 relax the bound back paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/name/maxlength paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/name/maxlength paths/~1pets/post/responses/201/content/application~1json/schema/properties/name/maxlength paths/~1pets~1{petid}/get/responses/200/content/application~1json/schema/properties/name/maxlength"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP026</span><h3 class="finding-title">maxLength lowered: 60 -&gt; 40</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/name/maxLength">paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/name/maxLength</code><button class="copy" type="button" data-copy="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/name/maxLength">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>relax the bound back</p><details class="more"><summary>3 affected locations</summary><ul><li><code>paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/name/maxLength</code></li><li><code>paths/~1pets/post/responses/201/content/application~1json/schema/properties/name/maxLength</code></li><li><code>paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/name/maxLength</code></li></ul></details></article>
+<article class="finding" data-severity="breaking" data-text="ap005 breaking response 400 was removed keep 400 in the contract, or bump the major version paths/~1pets/get/responses/400"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP005</span><h3 class="finding-title">response 400 was removed</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/responses/400">paths/~1pets/get/responses/400</code><button class="copy" type="button" data-copy="paths/~1pets/get/responses/400">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>keep 400 in the contract, or bump the major version</p><p class="operation">operation GET /pets</p></article>
+<article class="finding" data-severity="breaking" data-text="ap010 breaking new required property &#x27;species&#x27; in a request body make it optional with a default, or bump the major version paths/~1pets/post/requestbody/content/application~1json/schema/properties/species"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP010</span><h3 class="finding-title">new required property &#x27;species&#x27; in a request body</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/post/requestBody/content/application~1json/schema/properties/species">paths/~1pets/post/requestBody/content/application~1json/schema/properties/species</code><button class="copy" type="button" data-copy="paths/~1pets/post/requestBody/content/application~1json/schema/properties/species">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>make it optional with a default, or bump the major version</p><p class="operation">operation POST /pets</p></article>
+<article class="finding" data-severity="breaking" data-text="ap003 breaking delete /pets/{petid} was removed keep the operation, or remove it only in a major release paths/~1pets~1{petid}/delete"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP003</span><h3 class="finding-title">DELETE /pets/{petId} was removed</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets~1{petId}/delete">paths/~1pets~1{petId}/delete</code><button class="copy" type="button" data-copy="paths/~1pets~1{petId}/delete">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>keep the operation, or remove it only in a major release</p><p class="operation">operation DELETE /pets/{petId}</p></article>
+<article class="finding" data-severity="breaking" data-text="ap001 breaking path /store/inventory was removed restore /store/inventory, or ship the removal in a new major version paths/~1store~1inventory"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP001</span><h3 class="finding-title">path /store/inventory was removed</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1store~1inventory">paths/~1store~1inventory</code><button class="copy" type="button" data-copy="paths/~1store~1inventory">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>restore /store/inventory, or ship the removal in a new major version</p></article>
+<article class="finding" data-severity="breaking" data-text="ap024 breaking security scheme &#x27;oauth2&#x27; was removed keep the scheme registered until every operation stops referencing it components/securityschemes/oauth2"><div class="finding-head"><span class="badge badge-breaking">BREAKING</span><span class="code">AP024</span><h3 class="finding-title">security scheme &#x27;OAuth2&#x27; was removed</h3></div><div class="pointer-row"><code class="pointer" title="components/securitySchemes/OAuth2">components/securitySchemes/OAuth2</code><button class="copy" type="button" data-copy="components/securitySchemes/OAuth2">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>keep the scheme registered until every operation stops referencing it</p></article>
+</section>
+<section class="group" data-group="warning"><h2 class="group-title"><span class="dot dot-warning"></span>WARNING <span class="group-count">2</span><span class="group-note">Warnings change behaviour that clients may depend on</span></h2>
+<article class="finding" data-severity="warning" data-text="ap029 warning format changed from &#x27;int64&#x27; to &#x27;uuid&#x27; code generators map formats to different types; verify the clients paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/format paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/format paths/~1pets/post/responses/201/content/application~1json/schema/properties/id/format paths/~1pets~1{petid}/get/responses/200/content/application~1json/schema/properties/id/format"><div class="finding-head"><span class="badge badge-warning">WARNING</span><span class="code">AP029</span><h3 class="finding-title">format changed from &#x27;int64&#x27; to &#x27;uuid&#x27;</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/format">paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/format</code><button class="copy" type="button" data-copy="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/format">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>code generators map formats to different types; verify the clients</p><details class="more"><summary>3 affected locations</summary><ul><li><code>paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/id/format</code></li><li><code>paths/~1pets/post/responses/201/content/application~1json/schema/properties/id/format</code></li><li><code>paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/id/format</code></li></ul></details></article>
+<article class="finding" data-severity="warning" data-text="ap028 warning default changed from 1 to 2 clients relying on the default will silently change behaviour paths/~1store~1orders/post/requestbody/content/application~1json/schema/properties/quantity/default paths/~1store~1orders/post/requestbody/content/application~1json/schema/properties/quantity/default paths/~1store~1orders/post/responses/201/content/application~1json/schema/properties/quantity/default"><div class="finding-head"><span class="badge badge-warning">WARNING</span><span class="code">AP028</span><h3 class="finding-title">default changed from 1 to 2</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1store~1orders/post/requestBody/content/application~1json/schema/properties/quantity/default">paths/~1store~1orders/post/requestBody/content/application~1json/schema/properties/quantity/default</code><button class="copy" type="button" data-copy="paths/~1store~1orders/post/requestBody/content/application~1json/schema/properties/quantity/default">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>clients relying on the default will silently change behaviour</p><details class="more"><summary>2 affected locations</summary><ul><li><code>paths/~1store~1orders/post/requestBody/content/application~1json/schema/properties/quantity/default</code></li><li><code>paths/~1store~1orders/post/responses/201/content/application~1json/schema/properties/quantity/default</code></li></ul></details></article>
+</section>
+<section class="group" data-group="info"><h2 class="group-title"><span class="dot dot-info"></span>INFO <span class="group-count">4</span><span class="group-note">Informational changes are additive or cosmetic</span></h2>
+<article class="finding" data-severity="info" data-text="ap041 info new optional parameter &#x27;sort&#x27; (in: query) additive change: document it in the changelog paths/~1pets/get/parameters/2"><div class="finding-head"><span class="badge badge-info">INFO</span><span class="code">AP041</span><h3 class="finding-title">new optional parameter &#x27;sort&#x27; (in: query)</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/parameters/2">paths/~1pets/get/parameters/2</code><button class="copy" type="button" data-copy="paths/~1pets/get/parameters/2">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>additive change: document it in the changelog</p><p class="operation">operation GET /pets</p></article>
+<article class="finding" data-severity="info" data-text="ap037 info property &#x27;createdat&#x27; was added additive change: document it in the changelog paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/createdat paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/createdat paths/~1pets/post/responses/201/content/application~1json/schema/properties/createdat paths/~1pets~1{petid}/get/responses/200/content/application~1json/schema/properties/createdat"><div class="finding-head"><span class="badge badge-info">INFO</span><span class="code">AP037</span><h3 class="finding-title">property &#x27;createdAt&#x27; was added</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/createdAt">paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/createdAt</code><button class="copy" type="button" data-copy="paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/createdAt">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>additive change: document it in the changelog</p><details class="more"><summary>3 affected locations</summary><ul><li><code>paths/~1pets/get/responses/200/content/application~1json/schema/items/properties/createdAt</code></li><li><code>paths/~1pets/post/responses/201/content/application~1json/schema/properties/createdAt</code></li><li><code>paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/createdAt</code></li></ul></details></article>
+<article class="finding" data-severity="info" data-text="ap006 info response 429 was added additive change: make sure clients handle it paths/~1pets/get/responses/429"><div class="finding-head"><span class="badge badge-info">INFO</span><span class="code">AP006</span><h3 class="finding-title">response 429 was added</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets/get/responses/429">paths/~1pets/get/responses/429</code><button class="copy" type="button" data-copy="paths/~1pets/get/responses/429">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>additive change: make sure clients handle it</p><p class="operation">operation GET /pets</p></article>
+<article class="finding" data-severity="info" data-text="ap002 info path /pets/{petid}/photos was added additive change: clients can adopt it whenever convenient paths/~1pets~1{petid}~1photos"><div class="finding-head"><span class="badge badge-info">INFO</span><span class="code">AP002</span><h3 class="finding-title">path /pets/{petId}/photos was added</h3></div><div class="pointer-row"><code class="pointer" title="paths/~1pets~1{petId}~1photos">paths/~1pets~1{petId}~1photos</code><button class="copy" type="button" data-copy="paths/~1pets~1{petId}~1photos">Copy pointer</button></div><p class="fix"><span class="fix-label">Fix</span>additive change: clients can adopt it whenever convenient</p></article>
+</section>
+</div>
+<p class="no-match" id="no-match" hidden>No finding matches the current filter.</p>
+<section class="panel"><h2>Findings by rule</h2><table class="rules"><thead><tr><th>Severity</th><th>Rule</th><th class="num">Findings</th><th class="num">Locations</th><th>Example message</th></tr></thead><tbody><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP016</code></td><td class="num">1</td><td class="num">5</td><td>enum values removed: &#x27;bird&#x27;</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP011</code></td><td class="num">1</td><td class="num">3</td><td>property &#x27;status&#x27; was removed from a response</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP014</code></td><td class="num">1</td><td class="num">3</td><td>type changed from &#x27;integer&#x27; to &#x27;string&#x27;</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP026</code></td><td class="num">1</td><td class="num">3</td><td>maxLength lowered: 60 -&gt; 40</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP001</code></td><td class="num">1</td><td class="num">1</td><td>path /store/inventory was removed</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP003</code></td><td class="num">1</td><td class="num">1</td><td>DELETE /pets/{petId} was removed</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP005</code></td><td class="num">1</td><td class="num">1</td><td>response 400 was removed</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP010</code></td><td class="num">1</td><td class="num">1</td><td>new required property &#x27;species&#x27; in a request body</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP022</code></td><td class="num">1</td><td class="num">1</td><td>parameter &#x27;limit&#x27; (in: query) became required</td></tr><tr><td><span class="dot dot-breaking"></span>BREAKING</td><td><code>AP024</code></td><td class="num">1</td><td class="num">1</td><td>security scheme &#x27;OAuth2&#x27; was removed</td></tr><tr><td><span class="dot dot-warning"></span>WARNING</td><td><code>AP029</code></td><td class="num">1</td><td class="num">3</td><td>format changed from &#x27;int64&#x27; to &#x27;uuid&#x27;</td></tr><tr><td><span class="dot dot-warning"></span>WARNING</td><td><code>AP028</code></td><td class="num">1</td><td class="num">2</td><td>default changed from 1 to 2</td></tr><tr><td><span class="dot dot-info"></span>INFO</td><td><code>AP037</code></td><td class="num">1</td><td class="num">3</td><td>property &#x27;createdAt&#x27; was added</td></tr><tr><td><span class="dot dot-info"></span>INFO</td><td><code>AP002</code></td><td class="num">1</td><td class="num">1</td><td>path /pets/{petId}/photos was added</td></tr><tr><td><span class="dot dot-info"></span>INFO</td><td><code>AP006</code></td><td class="num">1</td><td class="num">1</td><td>response 429 was added</td></tr><tr><td><span class="dot dot-info"></span>INFO</td><td><code>AP041</code></td><td class="num">1</td><td class="num">1</td><td>new optional parameter &#x27;sort&#x27; (in: query)</td></tr></tbody></table></section>
+<footer class="foot">Generated by <code>apikit diff --format html</code> - one self-contained file, no external resources.</footer>
+</main>
+<script>
+
+(function(){
+  var root = document.documentElement;
+  var toggle = document.getElementById('theme-toggle');
+  function setTheme(name){
+    root.setAttribute('data-theme', name);
+    toggle.textContent = name === 'dark' ? 'Light theme' : 'Dark theme';
+    try { localStorage.setItem('apikit-theme', name); } catch (err) { /* private mode */ }
+  }
+  try {
+    var saved = localStorage.getItem('apikit-theme');
+    if (saved === 'light' || saved === 'dark') { setTheme(saved); }
+  } catch (err) { /* private mode */ }
+  toggle.addEventListener('click', function(){
+    setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
+  var state = { severity: 'all', query: '' };
+  var findings = Array.prototype.slice.call(document.querySelectorAll('.finding'));
+  var groups = Array.prototype.slice.call(document.querySelectorAll('.group'));
+  var noMatch = document.getElementById('no-match');
+  var input = document.getElementById('search');
+
+  function apply(){
+    var visible = 0;
+    findings.forEach(function(el){
+      var severity = el.getAttribute('data-severity');
+      var okSeverity = state.severity === 'all' || severity === state.severity;
+      var blob = el.getAttribute('data-text') || '';
+      var okQuery = !state.query || blob.indexOf(state.query) !== -1;
+      var show = okSeverity && okQuery;
+      el.hidden = !show;
+      if (show) { visible += 1; }
+    });
+    groups.forEach(function(group){
+      var any = group.querySelector('.finding:not([hidden])');
+      group.hidden = !any;
+    });
+    noMatch.hidden = visible > 0 || findings.length === 0;
+  }
+
+  Array.prototype.slice.call(document.querySelectorAll('.chip')).forEach(function(chip){
+    chip.addEventListener('click', function(){
+      state.severity = chip.getAttribute('data-filter');
+      Array.prototype.slice.call(document.querySelectorAll('.chip')).forEach(function(other){
+        other.classList.toggle('active', other === chip);
+      });
+      apply();
+    });
+  });
+
+  input.addEventListener('input', function(){
+    state.query = input.value.trim().toLowerCase();
+    apply();
+  });
+
+  function copyText(text, button){
+    var done = function(){
+      var label = button.textContent;
+      button.textContent = 'Copied';
+      window.setTimeout(function(){ button.textContent = label; }, 1200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(text, done); });
+    } else {
+      fallback(text, done);
+    }
+  }
+  function fallback(text, done){
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); done(); } catch (err) { /* clipboard blocked */ }
+    document.body.removeChild(area);
+  }
+  Array.prototype.slice.call(document.querySelectorAll('.copy')).forEach(function(button){
+    button.addEventListener('click', function(){
+      copyText(button.getAttribute('data-copy') || '', button);
+    });
+  });
+})();
+
+</script>
+</body>
+</html>
